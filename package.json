@@ -1,0 +1,16 @@
+{
+  "name": "aether-arena-moba",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aether Arena — MOBA 3D 5v5 online (Three.js client + Cloudflare Workers/Durable Objects authoritative server)",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "deploy": "wrangler deploy",
+    "test": "node tests/sim.test.mjs",
+    "check": "node --check public/js/main.js && node --check public/js/sim.js && node --check public/js/roomCore.js && node --check worker.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

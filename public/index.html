@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Aether Arena — MOBA 3D Online</title>
+<meta name="description" content="Game MOBA 3D 5v5 nhiều người online bằng Three.js + Cloudflare Workers: 3 đường, lính, trụ, quái rừng, rồng và nhà chính.">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl"></canvas>
+
+  <!-- ======= HUD ======= -->
+  <div id="hud" class="hidden">
+    <div id="topbar">
+      <div class="score blue"><span>🔵 Xanh</span><b id="scoreBlue">0</b><small id="towersBlue">🏰 6</small></div>
+      <div id="matchClock">
+        <div id="clock">00:00</div>
+        <div id="buffLine"></div>
+      </div>
+      <div class="score red"><span>🔴 Đỏ</span><b id="scoreRed">0</b><small id="towersRed">🏰 6</small></div>
+      <button id="btnCam" class="chipbtn" title="Khoá camera theo tướng">🎥</button>
+    </div>
+
+    <div id="announce"></div>
+    <div id="feed"></div>
+
+    <canvas id="minimap" width="190" height="190"></canvas>
+
+    <div id="playerPanel">
+      <div id="portrait">⚔️</div>
+      <div id="bars">
+        <div class="bar hp"><div id="hpFill"></div><span id="hpText"></span></div>
+        <div class="bar mp"><div id="mpFill"></div><span id="mpText"></span></div>
+        <div id="playerMeta"><span id="lvlBadge">Lv 1</span><span id="goldText">💰 500</span><span id="kdaText">0/0/0</span><span id="itemLine"></span></div>
+      </div>
+      <div id="abilities">
+        <div class="ab" id="ab-q"><div class="abIcon">Q</div><div class="abKey">Q</div><div class="abCd"></div></div>
+        <div class="ab" id="ab-w"><div class="abIcon">W</div><div class="abKey">W</div><div class="abCd"></div></div>
+        <div class="ab" id="ab-e"><div class="abIcon">E</div><div class="abKey">E</div><div class="abCd"></div></div>
+        <div class="ab ult" id="ab-r"><div class="abIcon">R</div><div class="abKey">R</div><div class="abCd"></div></div>
+      </div>
+    </div>
+
+    <button id="btnShop" class="roundbtn">🛒<small>Cửa hàng</small></button>
+    <button id="btnPing" class="roundbtn">📍<small>Ping</small></button>
+
+    <div id="shop" class="hidden">
+      <div id="shopHead"><h3>🛒 Cửa Hàng</h3><span id="shopGold">💰 0</span><button id="shopClose">✕</button></div>
+      <p id="shopHint">Mua đồ khi ở gần Nhà Chính của đội mình (vòng sáng căn cứ).</p>
+      <div id="shopItems"></div>
+    </div>
+
+    <div id="deathOverlay" class="hidden"><h2>💀 Bạn đã bị hạ!</h2><p>Hồi sinh sau <b id="respawnIn">0</b>s…</p><p class="dim">Đừng lao lên một mình — lính và trụ là lá chắn của bạn.</p></div>
+    <div id="toast"></div>
+    <div id="baseHint" class="hidden">🏠 Đang ở căn cứ — hồi máu nhanh, mua đồ tại đây!</div>
+
+    <!-- Mobile controls -->
+    <div id="touchUI" class="hidden">
+      <div id="joystick"><div id="stick"></div></div>
+      <div id="touchBtns">
+        <button class="tbtn small" data-cast="W"><span>W</span></button>
+        <button class="tbtn small" data-cast="E"><span>E</span></button>
+        <button class="tbtn small" data-cast="Q"><span>Q</span></button>
+        <button class="tbtn big" id="btnAttack"><span>⚔️</span></button>
+        <button class="tbtn ult" data-cast="R"><span>R</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======= End screen ======= -->
+  <div id="endScreen" class="overlay hidden">
+    <div class="card">
+      <h1 id="endTitle">CHIẾN THẮNG!</h1>
+      <p id="endSub"></p>
+      <div id="endStats"></div>
+      <div class="row">
+        <button id="btnAgain" class="primary">▶ Chơi lại</button>
+        <button id="btnMenu2">Về sảnh</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======= Lobby ======= -->
+  <div id="lobby" class="overlay">
+    <div class="lobbyCard">
+      <div class="logo">🏟️ AETHER ARENA</div>
+      <p class="tagline">MOBA 3D 5v5 · 3 đường · lính · trụ · quái rừng · 🐉 Rồng Vực Thẳm · Nhà Chính</p>
+      <label class="lbl">Tên người chơi</label>
+      <input id="inpName" maxlength="18" value="Người Chơi" autocomplete="off">
+      <label class="lbl">Chọn tướng</label>
+      <div id="heroCards"></div>
+      <div class="row two">
+        <button id="btnBot" class="primary">🤖 Chơi với Bot<br><small>Chơi ngay, không cần mạng</small></button>
+        <button id="btnCreate" class="primary online">🌐 Tạo Phòng Online<br><small>Nhận mã phòng, mời bạn bè</small></button>
+      </div>
+      <div class="row joinRow">
+        <input id="inpCode" maxlength="8" placeholder="Mã phòng (vd: K7QX)" autocomplete="off">
+        <button id="btnJoin">Vào Phòng</button>
+      </div>
+      <p id="lobbyMsg" class="dim"></p>
+      <div class="howto">
+        <b>Cách chơi:</b> Bấm chuột xuống đất hoặc <b>WASD</b> (giữ W để đi lên) để di chuyển · <b>Space / J</b> đánh thường · <b>Q</b> (chạm nhanh <b>W</b>) <b>E R</b> kỹ năng, hoặc phím <b>1-4</b> (R là chiêu cuối) ·
+        <b>B</b> cửa hàng, mua đồ ở căn cứ · bấm vào minimap để di chuyển tới đó. Trên điện thoại: joystick + nút bấm trên màn hình.
+        <br>Phòng online tự điền bot 5v5 — bạn bè vào sau sẽ thay bot. Phá <b>Nhà Chính 🔺</b> của đối phương để thắng!
+      </div>
+      <p class="dim small">Online chạy trên Cloudflare Workers + Durable Objects (xem README để deploy trong 1 phút). Chế độ Bot dùng cùng engine mô phỏng ngay trong trình duyệt.</p>
+    </div>
+  </div>
+
+  <div id="loading" class="hidden">Đang tải chiến trường…</div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+name = "aether-arena-moba"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+# One Durable Object per room code: authoritative 5v5 match simulation.
+[[durable_objects.bindings]]
+name = "ARENA_ROOM"
+class_name = "ArenaRoom"
+
+[migrations]
+tag = "v1"
+new_sqlite_classes = ["ArenaRoom"]
+
+# Static game client (public/)
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[observability]
+enabled = true
