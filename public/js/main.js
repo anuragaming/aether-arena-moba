@@ -168,7 +168,49 @@ function makeGroundTexture() {
     g.beginPath(); g.arc(w2c(b.x), w2c(b.z), 10 / 130 * 1024, 0, 7); g.fill();
     g.fillStyle = 'rgba(255,255,255,0.25)';
     g.beginPath(); g.arc(w2c(b.x), w2c(b.z), 7.5 / 130 * 1024, 0, 7); g.fill();
+    // rune rings around each base platform
+    g.strokeStyle = t === 0 ? 'rgba(170,215,255,0.85)' : 'rgba(255,190,170,0.85)';
+    g.lineWidth = 3;
+    for (const [rr, dash] of [[9.2, [18, 10]], [6.2, [8, 6]]]) {
+      g.setLineDash(dash);
+      g.beginPath(); g.arc(w2c(b.x), w2c(b.z), rr / 130 * 1024, 0, 7); g.stroke();
+    }
+    g.setLineDash([]);
   }
+  // lane stone plates: grout lines + worn centre path
+  for (const lane of Object.values(LANES)) {
+    g.strokeStyle = 'rgba(52,44,34,0.55)'; g.lineWidth = 3; g.setLineDash([30, 22]);
+    g.beginPath(); lane.forEach((p, i) => i ? g.lineTo(w2c(p.x), w2c(p.z)) : g.moveTo(w2c(p.x), w2c(p.z))); g.stroke();
+    g.setLineDash([]);
+    g.strokeStyle = 'rgba(255,240,200,0.13)'; g.lineWidth = 8;
+    g.beginPath(); lane.forEach((p, i) => i ? g.lineTo(w2c(p.x), w2c(p.z)) : g.moveTo(w2c(p.x), w2c(p.z))); g.stroke();
+  }
+  // grass blades + jungle leaf litter (fine detail pass)
+  g.lineWidth = 1.6;
+  for (let i = 0; i < 3200; i++) {
+    const x = Math.random() * 1024, y = Math.random() * 1024;
+    g.strokeStyle = `rgba(${30 + Math.random() * 40 | 0},${95 + Math.random() * 70 | 0},${30 + Math.random() * 30 | 0},0.5)`;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - 0.5) * 4, y - 3 - Math.random() * 5); g.stroke();
+  }
+  for (const [px, pz] of [[-30, -14], [-14, -30], [30, 14], [14, 30]]) {
+    for (let i = 0; i < 260; i++) {
+      const a = Math.random() * 6.28, r = Math.random() * 20 / 130 * 1024;
+      g.fillStyle = `rgba(${18 + Math.random() * 30 | 0},${55 + Math.random() * 45 | 0},22,0.5)`;
+      g.beginPath(); g.arc(w2c(px) + Math.cos(a) * r, w2c(pz) + Math.sin(a) * r, 1.6 + Math.random() * 2.4, 0, 7); g.fill();
+    }
+  }
+  // river foam along both banks
+  g.save(); g.translate(512, 512); g.rotate(Math.PI / 4);
+  g.strokeStyle = 'rgba(235,250,255,0.65)'; g.lineWidth = 3;
+  for (const yy of [-58, 58]) {
+    g.beginPath();
+    for (let x = -740; x <= 740; x += 24) {
+      const y = yy + Math.sin(x * 0.02 + yy) * 4;
+      x === -740 ? g.moveTo(x, y) : g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+  g.restore();
   const tex = new THREE.CanvasTexture(c);
   tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -369,6 +411,71 @@ function scatterDecor() {
   grass.updateMatrix();
   grass.receiveShadow = true;
   scene.add(grass);
+  // --- brush patches (tall jungle grass clusters, instanced squashed cones)
+  const brushSpots = [
+    [-30, -16], [-16, -30], [-38, -30], [-30, -38], [30, 16], [16, 30], [38, 30], [30, 38],
+    [-12, -38], [12, 38], [-38, -12], [38, 12],
+  ];
+  const brush = [];
+  for (const [bx, bz] of brushSpots) {
+    for (let i = 0; i < 7; i++) {
+      brush.push({ x: bx + (Math.random() - 0.5) * 5, z: bz + (Math.random() - 0.5) * 5, s: 0.9 + Math.random() * 0.7, rot: Math.random() * 3 });
+    }
+  }
+  const brushMesh = new THREE.InstancedMesh(new THREE.ConeGeometry(1.1, 1.5, 7), MAT(0x1f5526, { flat: true, rough: 1 }), brush.length);
+  brush.forEach((b, i) => {
+    dummy.position.set(b.x, 0.55 * b.s, b.z);
+    dummy.rotation.set(0, b.rot, 0);
+    dummy.scale.set(b.s * 1.5, b.s, b.s * 1.5);
+    dummy.updateMatrix();
+    brushMesh.setMatrixAt(i, dummy.matrix);
+  });
+  finishStatic(brushMesh);
+  brushMesh.castShadow = false;
+  // --- round-canopy trees (second instanced set for variety)
+  const roundSpots = [];
+  guard = 0;
+  while (roundSpots.length < 38 && guard++ < 2500) {
+    const x = (Math.random() * 2 - 1) * 60, z = (Math.random() * 2 - 1) * 60;
+    if (!clearOfLanes(x, z, 6.5)) continue;
+    roundSpots.push({ x, z, s: 0.85 + Math.random() * 0.8, rot: Math.random() * 6.28 });
+  }
+  const roundTrunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.13, 0.22, 1.5, 7), MAT(0x5f4023, { rough: 1 }), roundSpots.length);
+  const roundCanopy = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.25, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true }), roundSpots.length);
+  roundSpots.forEach((t, i) => {
+    dummy.rotation.set(0, t.rot, 0);
+    dummy.scale.setScalar(t.s);
+    dummy.position.set(t.x, 0.75 * t.s, t.z);
+    dummy.updateMatrix();
+    roundTrunks.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(t.x, 2.1 * t.s, t.z);
+    dummy.scale.set(t.s, t.s * 0.85, t.s);
+    dummy.updateMatrix();
+    roundCanopy.setMatrixAt(i, dummy.matrix);
+    roundCanopy.setColorAt(i, greens[(Math.random() * greens.length) | 0].clone().multiplyScalar(0.92));
+  });
+  if (roundCanopy.instanceColor) roundCanopy.instanceColor.needsUpdate = true;
+  finishStatic(roundTrunks);
+  finishStatic(roundCanopy);
+  // --- lane braziers: stone posts with emissive flame cones (instanced)
+  const brazierSpots = [
+    [-44, 34], [-34, 44], [44, -34], [34, -44], [-44, -34], [34, 44], [-44, -6], [44, 6],
+  ];
+  const postMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.26, 1.7, 8), MAT(0x6e747e, { flat: true }), brazierSpots.length);
+  const flameMesh = new THREE.InstancedMesh(new THREE.ConeGeometry(0.34, 0.85, 8), new THREE.MeshBasicMaterial({ color: 0xffa63a }), brazierSpots.length);
+  brazierSpots.forEach((b, i) => {
+    dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1);
+    dummy.position.set(b[0], 0.85, b[1]); dummy.updateMatrix();
+    postMesh.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(b[0], 2.05, b[1]); dummy.updateMatrix();
+    flameMesh.setMatrixAt(i, dummy.matrix);
+  });
+  finishStatic(postMesh);
+  flameMesh.instanceMatrix.needsUpdate = true;
+  flameMesh.computeBoundingSphere();
+  flameMesh.matrixAutoUpdate = false;
+  flameMesh.updateMatrix();
+  scene.add(flameMesh);
 }
 scatterDecor();
 // move-target marker
@@ -530,12 +637,18 @@ function buildHero(heroId, team) {
     M(latheGeo([[0.02, 0.12], [0.74, 0.12], [0.6, 0.55], [0.44, 1.02], [0.43, 1.32]]), main, 0, 0, 0, body);
     const hat = M(coneGeo(0.46, 0.95, 16), accent, 0.03, 2.52, 0, body);
     hat.rotation.z = 0.14;
+    const hatTip = M(coneGeo(0.16, 0.55, 10), accent, 0.24, 3.05, 0, body); // bent wizard tip
+    hatTip.rotation.z = -0.85;
     M(cylGeo(0.52, 0.56, 0.07, 16), accent, 0, 2.14, 0, body); // hat brim
   } else if (heroId === 'warrior') {
     // domed helmet + crest ridge + pauldrons
     const helm = M(cachedGeo('helm', () => new THREE.SphereGeometry(0.37, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55)), MAT(0xb9c2cc, { metal: 0.65, rough: 0.32 }), 0, 2.03, 0, body);
     helm.castShadow = true;
     M(boxGeo(0.09, 0.24, 0.62), MAT(0xd8403a, { rough: 0.7 }), 0, 2.38, -0.02, body); // crest
+    for (const sd of [-1, 1]) {
+      const horn = M(coneGeo(0.09, 0.55, 8), MAT(0xe8dcc0, { rough: 0.6 }), sd * 0.36, 2.24, 0, body);
+      horn.rotation.z = sd * -1.15; // swept-back war horns
+    }
     M(sphGeo(0.27), accent, -0.56, 1.66, 0, body);
     M(sphGeo(0.27), accent, 0.56, 1.66, 0, body);
     const chestPlate = M(sphGeo(0.47), MAT(0xd8dee6, { metal: 0.6, rough: 0.3 }), 0, 1.48, 0.1, body);
@@ -1255,6 +1368,7 @@ function handleEvents(events) {
         break;
       }
       case 'aoe': {
+        if (ev.delay) spawnRing(ev.x, ev.z, 0xff4545, ev.radius * 0.92, ev.delay, 0.16); // incoming-strike telegraph
         spawnRing(ev.x, ev.z, ev.color || 0xffd166, ev.radius, 0.8);
         spawnBurst(ev.x, 1.2, ev.z, ev.color || 0xffd166, 30, 7);
         break;
@@ -1422,6 +1536,29 @@ function distToMe(x, z) {
   return Math.hypot(x - p.x, z - p.z);
 }
 
+function renderScoreboard(snap) {
+  const wrap = $('scoreTeams');
+  if (!wrap || !snap) return;
+  const teamName = ['🔵 Đội Xanh', '🔴 Đội Đỏ'];
+  let html = '';
+  for (let t = 0; t < 2; t++) {
+    html += `<div class="sbTeam ${t === 0 ? 'blue' : 'red'}"><h4>${teamName[t]} · ${snap.teamKills[t]} hạ gục</h4>`;
+    html += `<div class="sbRow sbHead"><span></span><span>Tướng</span><span>Lv</span><span>K / Chết</span><span>CS</span><span>Vàng</span><span>Đồ</span></div>`;
+    for (const h of snap.heroes.filter((x) => x.team === t)) {
+      const items = Object.entries(h.items).filter(([, n]) => n > 0).map(([id, n]) => `${ITEMS[id].icon}${n > 1 ? '×' + n : ''}`).join(' ');
+      html += `<div class="sbRow ${h.slot === mySlot ? 'me' : ''} ${h.alive ? '' : 'dead'}"><span>${HERO_ICON[h.hero] || '⚔️'}</span><span class="sbName">${esc(h.name)}${h.human ? '' : ' 🤖'}</span><span>${h.level}</span><span>${h.kills} / ${h.deaths}</span><span>${h.cs || 0}</span><span class="sbGold">💰${Math.floor(h.gold)}</span><span class="sbItems">${items}</span></div>`;
+    }
+    html += `</div>`;
+  }
+  wrap.innerHTML = html;
+}
+function toggleScoreboard(force) {
+  const el = $('scoreboard');
+  const show = force !== undefined ? force : el.classList.contains('hidden');
+  el.classList.toggle('hidden', !show);
+  if (show && snapshot) renderScoreboard(snapshot);
+}
+
 function updateHUD(snap) {
   if (mySlot == null) return;
   const me = snap.heroes[mySlot];
@@ -1439,7 +1576,7 @@ function updateHUD(snap) {
   $('mpText').textContent = `${Math.floor(me.mana)} / ${me.maxMana}`;
   $('lvlBadge').textContent = `Lv ${me.level}`;
   $('goldText').textContent = `💰 ${Math.floor(me.gold)}`;
-  $('kdaText').textContent = `${me.kills} ⚔️ ${me.deaths} 💀`;
+  $('kdaText').textContent = `${me.kills} ⚔️ ${me.deaths} 💀 · ${me.cs || 0} CS`;
   $('itemLine').textContent = Object.entries(me.items).filter(([, n]) => n > 0).map(([id, n]) => `${ITEMS[id].icon}${n > 1 ? '×' + n : ''}`).join(' ');
   $('portrait').textContent = HERO_ICON[me.hero] || '⚔️';
   const def = HEROES[me.hero];
@@ -1460,6 +1597,7 @@ function updateHUD(snap) {
   $('deathOverlay').classList.toggle('hidden', me.alive || snap.phase === 'ended');
   if (!me.alive) $('respawnIn').textContent = Math.ceil(me.respawnIn);
   refreshShop(me);
+  if (!$('scoreboard').classList.contains('hidden')) renderScoreboard(snap);
 }
 
 // ---------------------------------------------------------------- server transports
@@ -1787,6 +1925,10 @@ $('btnShop').onclick = () => $('shop').classList.toggle('hidden');
 $('shopClose').onclick = () => $('shop').classList.add('hidden');
 $('btnPing').onclick = () => sendPing();
 $('btnCam').onclick = () => { camLocked = !camLocked; $('btnCam').textContent = camLocked ? '🎥' : '🗺️'; toast(camLocked ? 'Camera khoá theo tướng' : 'Camera toàn cảnh'); };
+$('btnScore').onclick = () => toggleScoreboard();
+addEventListener('keydown', (e) => {
+  if (e.code === 'Tab' && matchActive) { e.preventDefault(); if (!e.repeat) toggleScoreboard(); }
+});
 
 // ---------------------------------------------------------------- resize
 function resize() {

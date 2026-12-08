@@ -171,3 +171,25 @@ button.online:hover{filter:brightness(1.15)}
 .heroCard.sel,.modeCard.sel{border-color:#c8aa6e;box-shadow:0 0 0 1px #3a2f16,0 0 14px rgba(200,170,110,.35)}
 button.primary{background:linear-gradient(180deg,#23406e,#13273f);border-color:#8a6d34}
 button.online{background:linear-gradient(180deg,#6d3416,#3f1c08);border-color:#c8aa6e}
+/* scoreboard (Tab) */
+#scoreboard{position:absolute;top:64px;left:50%;transform:translateX(-50%);width:min(620px,94vw);max-height:72vh;overflow-y:auto;background:linear-gradient(180deg,rgba(15,25,44,.97),rgba(7,12,22,.97));border:1px solid #8a6d34;border-radius:8px;box-shadow:inset 0 0 0 2px #0a1220,inset 0 0 0 3px #3a2f16,0 18px 44px rgba(0,0,0,.65);padding:12px 14px;pointer-events:auto;z-index:35}
+#scoreboard h3{margin:2px 0 10px;text-align:center;font-family:Georgia,"Times New Roman",serif;color:#f0d48a;letter-spacing:1px;font-size:19px}
+#scoreboard h3 small{font-size:11px;color:#9db8d8;font-family:system-ui,sans-serif}
+.sbTeam{margin-bottom:12px}
+.sbTeam h4{margin:4px 0 6px;font-size:14px;letter-spacing:.5px}
+.sbTeam.blue h4{color:#8fc9ff}.sbTeam.red h4{color:#ff9d8a}
+.sbRow{display:grid;grid-template-columns:26px 1.5fr 44px 74px 58px 62px 1fr;gap:6px;align-items:center;padding:4px 8px;border-radius:5px;background:rgba(255,255,255,.04);margin-bottom:3px;font-size:12.5px}
+.sbRow.me{background:rgba(240,212,138,.14);outline:1px solid #8a6d34}
+.sbRow.dead{opacity:.45}
+.sbRow .sbName{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sbRow .sbGold{color:#ffd166;font-variant-numeric:tabular-nums}
+.sbRow .sbItems{color:#9db8d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sbHead{font-size:10.5px;color:#8fa8c8;background:none}
+@media(max-width:640px){.sbRow{grid-template-columns:22px 1.3fr 38px 62px 48px 52px 1fr;font-size:11.5px}}
+
+/* champion select splash gradients (original CSS art per hero) */
+.heroCard[data-hero="warrior"]{background:radial-gradient(ellipse at 50% 0%,#7a4a16 0%,#2a1a08 62%),#0f1e38}
+.heroCard[data-hero="mage"]{background:radial-gradient(ellipse at 50% 0%,#5a2d8f 0%,#180a30 62%),#0f1e38}
+.heroCard[data-hero="archer"]{background:radial-gradient(ellipse at 50% 0%,#1d6b34 0%,#081f10 62%),#0f1e38}
+.heroCard[data-hero="random"]{background:radial-gradient(ellipse at 50% 0%,#8f2d5a 0%,#1c0a18 62%),#0f1e38}
+.heroCard .hIcon{filter:drop-shadow(0 3px 6px rgba(0,0,0,.6))}

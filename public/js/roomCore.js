@@ -144,7 +144,7 @@ export function createRoomCore(opts = {}) {
           x: r2(h.x), z: r2(h.z), face: r2(h.face), faceZ: r2(h.faceZ),
           hp: Math.ceil(h.hp), maxHp: Math.ceil(h.maxHp),
           mana: Math.floor(h.mana), maxMana: Math.ceil(h.maxMana),
-          level: h.level, gold: Math.floor(h.gold), kills: h.kills, deaths: h.deaths,
+          level: h.level, gold: Math.floor(h.gold), kills: h.kills, deaths: h.deaths, cs: h.cs || 0,
           alive: h.hp > 0, respawnIn: h.hp > 0 ? 0 : Math.max(0, +(h.respawnAt - state.time).toFixed(1)),
           human: h.human,
           cds: { Q: cdLeft(h, 'Q'), W: cdLeft(h, 'W'), E: cdLeft(h, 'E'), R: cdLeft(h, 'R') },
@@ -239,7 +239,7 @@ function initMatch(state) {
         name: BOT_NAMES[slot], human: false, clientId: null,
         x: base.x + off.x, z: base.z + off.z, face: 0, faceZ: team === 0 ? -1 : 1,
         hp: st.maxHp, maxHp: st.maxHp, mana: startMana, maxMana: startMana,
-        level: startLevel, xp: 0, gold: aram ? 1400 : 500, kills: 0, deaths: 0,
+        level: startLevel, xp: 0, gold: aram ? 1400 : 500, kills: 0, deaths: 0, cs: 0,
         cds: { Q: 0, W: 0, E: 0, R: 0 }, _now: 0,
         items: zeroItems(), attackCd: 0, attackAnimAt: -9,
         respawnAt: 0, deadAt: 0, buffUntil: 0, slowUntil: 0, slowFactor: 0,
@@ -445,12 +445,12 @@ function onDeath(state, target, killerHero) {
     }
     ref.castQueue = [];
   } else if (target.kind === 'minion') {
-    if (killerHero) gainXpGold(state, killerHero, 22, 22);
+    if (killerHero) { gainXpGold(state, killerHero, 22, 22); killerHero.cs = (killerHero.cs || 0) + 1; }
   } else if (target.kind === 'monster') {
     ref.respawnAt = state.time + (CAMPS.find((c) => c.id === ref.id)?.respawn || 60);
     ref.aggroTarget = null;
     const def = MONSTERS[ref.kind];
-    if (killerHero) gainXpGold(state, killerHero, def.xp, def.gold);
+    if (killerHero) { gainXpGold(state, killerHero, def.xp, def.gold); killerHero.cs = (killerHero.cs || 0) + 1; }
     if (ref.kind === 'dragon') {
       const team = killerHero ? killerHero.team : TEAM_BLUE;
       state.teamBuff[team] = { until: state.time + TUNING.dragonBuffDur, label: '🐉 Rồng Vực Thẳm' };
