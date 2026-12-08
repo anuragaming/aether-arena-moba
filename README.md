@@ -10,6 +10,7 @@ Game MOBA 3D **5v5 nhiều người online** chạy hoàn toàn trên web: clien
 
 - **5v5 online thật**: tạo phòng nhận mã 4 ký tự, bạn bè nhập mã vào cùng trận. Phòng trống tự điền bot cả hai đội; người vào sau thay bot tại slot của mình.
 - **3 đường** (Trên / Giữa / Dưới), **6 trụ mỗi đội** (ngoài → trong theo từng đường), **Nhà Chính** chỉ vỡ giáp khi một trụ trong đã sập.
+- **Chế độ ARAM 1 đường**: cả trận đánh ở đường giữa, xuất phát cấp 3 với 1400 vàng, không có quái rừng, không hồi máu ở căn cứ — mua đồ khi đã chết, hồi phục bằng bình hồi máu 💚 trên đường, có nút tung tướng ngẫu nhiên 🎲 (bố cục/lối chơi lấy cảm hứng từ thể loại ARAM; toàn bộ model, icon và giao diện là tự tạo, không dùng tài sản của bất kỳ game có bản quyền nào).
 - **Quái rừng**: Golem Xanh/Đỏ (bùa), Bầy Sói, Golem Đá, Bọ Cánh Cứng — hồi sinh theo thời gian; **🐉 Rồng Vực Thẳm** ở hố sông (+15% sức mạnh cho cả đội).
 - **3 tướng**: Kiếm Sĩ (cận chiến), Pháp Sư, Xạ Thủ — mỗi tướng có Q W E R (R là chiêu cuối ra diện rộng).
 - Đợt lính 25 giây/đường, lên cấp, vàng thụ động, hồi sinh tăng dần, mua đồ ở căn cứ (6 món cộng dồn).

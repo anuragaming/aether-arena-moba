@@ -16,6 +16,8 @@ const MONSTER_NAMES = {
 
 // ---------------------------------------------------------------- state
 let selectedHero = 'warrior';
+let selectedMode = 'normal'; // lobby choice: 'normal' (3-lane) | 'aram'
+let currentMode = 'normal';  // mode of the snapshot we are rendering
 let mode = null; // 'local' | 'online'
 let localCore = null;
 let ws = null;
@@ -844,6 +846,42 @@ function buildTower(team, tier) {
   grp.userData = { crystal, shield, rubble, main: grp };
   return grp;
 }
+// ARAM health relic: stone pedestal + floating glowing cross (original asset).
+const relicEntries = new Map();
+function buildRelic() {
+  const grp = new THREE.Group();
+  const { dark } = towerMats();
+  M(cylGeo(0.85, 1.1, 0.5, 10), dark, 0, 0.25, 0, grp);
+  M(cylGeo(0.5, 0.68, 0.55, 10), dark, 0, 0.75, 0, grp);
+  const cross = new THREE.Group(); cross.position.y = 1.65; grp.add(cross);
+  const glow = MAT(0x37e08b, { emissive: 0x18c96e, ei: 1.3, rough: 0.35 });
+  M(boxGeo(0.34, 0.95, 0.16), glow, 0, 0, 0, cross, false);
+  M(boxGeo(0.75, 0.34, 0.16), glow, 0, 0.08, 0, cross, false);
+  const ring = new THREE.Mesh(GEO.ring, new THREE.MeshBasicMaterial({ color: 0x37e08b, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.1; ring.scale.setScalar(1.9);
+  grp.add(ring);
+  grp.userData = { cross };
+  return grp;
+}
+function syncRelics(relics) {
+  const seen = new Set();
+  for (const r of relics) {
+    seen.add(r.id);
+    let e = relicEntries.get(r.id);
+    if (!e) {
+      const group = buildRelic();
+      group.position.set(r.x, 0, r.z);
+      scene.add(group);
+      e = { group, x: r.x, z: r.z, phase: Math.random() * 6 };
+      relicEntries.set(r.id, e);
+    }
+    e.group.visible = r.active;
+  }
+  for (const [id, e] of [...relicEntries]) {
+    if (!seen.has(id)) { scene.remove(e.group); relicEntries.delete(id); }
+  }
+}
+
 // ---------------------------------------------------------------- entity registries
 const heroEntries = new Map();   // slot -> entry
 const minionEntries = new Map(); // id -> entry
@@ -1072,11 +1110,19 @@ function buy(itemId) {
 }
 function refreshShop(h) {
   if (!h) return;
+  const aram = currentMode === 'aram';
   const base = BASES[h.team];
   const atBase = Math.hypot(h.x - base.x, h.z - base.z) < TUNING.fountainRadius;
-  $('baseHint').classList.toggle('hidden', !atBase);
+  // Fountain healing + base shopping apply to normal mode; ARAM uses relics
+  // and death-only shopping (handled authoritatively on the server too).
+  $('baseHint').classList.toggle('hidden', !atBase || aram);
+  $('baseHint').textContent = '🏠 Đang ở căn cứ — hồi máu nhanh, mua đồ tại đây!';
+  $('shopHint').textContent = aram
+    ? 'ARAM: chỉ mua đồ khi đã chết (mua tại lúc hồi sinh ở căn cứ). Hồi máu nhờ bình 💚 trên đường!'
+    : 'Mua đồ khi ở gần Nhà Chính của đội mình (vòng sáng căn cứ).';
   $('shopGold').textContent = `💰 ${Math.floor(h.gold)}`;
-  const sig = `${Math.floor(h.gold)}|${JSON.stringify(h.items)}|${atBase}`;
+  const canBuy = aram ? !h.alive : atBase;
+  const sig = `${Math.floor(h.gold)}|${JSON.stringify(h.items)}|${canBuy}|${aram}`;
   if (sig === shopSig) return;
   shopSig = sig;
   document.querySelectorAll('.shopItem').forEach((btn) => {
@@ -1086,7 +1132,7 @@ function refreshShop(h) {
     const maxed = item.max && owned >= item.max;
     btn.querySelector('.cost').textContent = maxed ? 'ĐÃ TỐI ĐA' : `💰 ${cost}`;
     btn.querySelector('.own').textContent = owned ? `Đang có: ${owned}` : '';
-    btn.disabled = maxed || !atBase || h.gold < cost || !h.alive;
+    btn.disabled = maxed || !canBuy || h.gold < cost || (!aram && !h.alive);
   });
 }
 
@@ -1127,6 +1173,13 @@ function drawMinimap(snap) {
     g.fillStyle = m.kind === 'dragon' ? '#ff00ff' : '#ffb020';
     g.beginPath(); g.arc(cx, cy, m.kind === 'dragon' ? 5 : 3, 0, 7); g.fill();
   }
+  for (const r of snap.relics || []) {
+    if (!r.active) continue;
+    const [cx, cy] = M(r.x, r.z);
+    g.fillStyle = '#37e08b';
+    g.fillRect(cx - 1.5, cy - 4, 3, 8);
+    g.fillRect(cx - 4, cy - 1.5, 8, 3);
+  }
   for (const mn of snap.minions) {
     const [cx, cy] = M(mn.x, mn.z);
     g.fillStyle = mn.team === 0 ? 'rgba(140,190,255,0.8)' : 'rgba(255,150,140,0.8)';
@@ -1163,6 +1216,14 @@ function handleEvents(events) {
     switch (ev.kind) {
       case 'announce': announce(ev.text, ev.big); break;
       case 'wave': addFeed(ev.text); break;
+      case 'relic': {
+        spawnRing(ev.x, ev.z, 0x37e08b, 3.4);
+        spawnBurst(ev.x, 1.6, ev.z, 0x37e08b, 22, 4);
+        addFeed(`${teamTag(ev.team)} 💚 <b>${esc(ev.name)}</b> nhặt bình hồi phục (+${ev.amount} máu)`);
+        if (ev.slot === mySlot) { spawnText(ev.x, 3, ev.z, `+${ev.amount} 💚`, '#5dff8a'); beep(880, 0.15, 'sine', 0.05); }
+        break;
+      }
+      case 'relicSpawn': spawnRing(ev.x, ev.z, 0x37e08b, 2.4, 0.9); break;
       case 'join': case 'leave': addFeed(ev.text); break;
       case 'kill': {
         const kTeam = ev.killerTeam, vTeam = ev.victimTeam;
@@ -1273,6 +1334,8 @@ function applySnapshot(snap) {
   // Match was restarted on the server: entity ids get reused, so rebuild visuals.
   if (snapshot && snap.time < snapshot.time - 1 && snap.phase === 'playing') cleanupEntries();
   snapshot = snap;
+  currentMode = snap.mode || 'normal';
+  syncRelics(snap.relics || []);
   // heroes
   for (const h of snap.heroes) {
     const e = getHeroEntry(h);
@@ -1369,7 +1432,7 @@ function updateHUD(snap) {
   $('towersRed').textContent = `🏰 ${snap.towers.filter((t) => t.team === 1 && t.tier < 3 && t.alive).length}`;
   $('clock').textContent = fmtTime(snap.time);
   const myBuff = snap.teamBuff && snap.teamBuff[me.team];
-  $('buffLine').textContent = myBuff ? `${myBuff.label} còn ${Math.ceil(myBuff.until - snap.time)}s` : '';
+  $('buffLine').textContent = myBuff ? `${myBuff.label} còn ${Math.ceil(myBuff.until - snap.time)}s` : (snap.mode === 'aram' ? '🌉 ARAM · 1 đường' : '');
   $('hpFill').style.width = `${clamp(me.hp / me.maxHp * 100, 0, 100)}%`;
   $('hpText').textContent = `${Math.ceil(me.hp)} / ${me.maxHp}`;
   $('mpFill').style.width = `${clamp(me.mana / me.maxMana * 100, 0, 100)}%`;
@@ -1444,6 +1507,8 @@ function cleanupEntries() {
   monsterEntries.clear();
   for (const e of towerEntries.values()) { scene.remove(e.group); scene.remove(e.bar); }
   towerEntries.clear();
+  for (const e of relicEntries.values()) scene.remove(e.group);
+  relicEntries.clear();
   for (const p of pingMarks) p.until = 0;
   pingMarks.length = 0;
 }
@@ -1477,11 +1542,11 @@ async function startLocal() {
   try { await sleep(30); } catch {}
   startMatchUI();
   mode = 'local';
-  localCore = createRoomCore();
+  localCore = createRoomCore({ mode: selectedMode });
   const added = localCore.addClient('local', onServerMessage, { name, hero: selectedHero });
   mySlot = added ? added.slot : 0;
   localCore.broadcast();
-  toast('🤖 Chế độ Bot — phá Nhà Chính đội Đỏ!');
+  toast(selectedMode === 'aram' ? '🌉 ARAM vs Bot — phá Nhà Chính đội Đỏ!' : '🤖 Chế độ Bot — phá Nhà Chính đội Đỏ!');
 }
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
@@ -1492,13 +1557,13 @@ async function startOnline(code) {
   lobbyMsg('Đang kết nối tới Cloudflare…');
   try {
     if (!room) {
-      const res = await fetch('/api/room', { method: 'POST' });
+      const res = await fetch(`/api/room?mode=${selectedMode}`, { method: 'POST' });
       if (!res.ok) throw new Error('Máy chủ chưa được deploy (POST /api/room lỗi ' + res.status + '). Hãy deploy Worker theo README, hoặc chơi chế độ Bot.');
       const data = await res.json();
       room = data.code;
     }
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const url = `${proto}//${location.host}/api/room/${room}/ws?name=${encodeURIComponent(name)}&hero=${encodeURIComponent(selectedHero)}`;
+    const url = `${proto}//${location.host}/api/room/${room}/ws?name=${encodeURIComponent(name)}&hero=${encodeURIComponent(selectedHero)}&mode=${selectedMode}`;
     if (ws) { try { ws.close(); } catch {} }
     ws = new WebSocket(url);
     mode = 'online'; roomCode = room;
@@ -1687,6 +1752,25 @@ function buildHeroCards() {
 }
 buildHeroCards();
 buildShop();
+function selectMode(m) {
+  selectedMode = m === 'aram' ? 'aram' : 'normal';
+  document.querySelectorAll('.modeCard').forEach((c) => c.classList.toggle('sel', c.dataset.mode === selectedMode));
+  $('btnReroll').classList.toggle('hidden', selectedMode !== 'aram');
+  $('modeHint').textContent = selectedMode === 'aram'
+    ? '🌉 ARAM: cả trận chỉ 1 đường giữa, xuất phát cấp 3 với 1400 vàng, không có quái rừng, không hồi máu ở căn cứ — chỉ mua đồ khi chết và nhặt bình 💚 để hồi phục.'
+    : '🗺️ Đấu Trường: 3 đường, quái rừng và Rồng Vực Thẳm, mua đồ + hồi máu ở căn cứ.';
+}
+document.querySelectorAll('.modeCard').forEach((c) => {
+  c.onclick = () => { selectMode(c.dataset.mode); beep(760, 0.07, 'sine', 0.04); };
+});
+$('btnReroll').onclick = () => {
+  const ids = Object.keys(HEROES).filter((id) => id !== selectedHero);
+  selectedHero = ids[(Math.random() * ids.length) | 0];
+  document.querySelectorAll('.heroCard').forEach((c) => c.classList.toggle('sel', c.dataset.hero === selectedHero));
+  beep(660, 0.08, 'sine', 0.05);
+  setTimeout(() => beep(990, 0.1, 'sine', 0.05), 90);
+};
+selectMode('normal');
 // Keep Space/Enter from re-triggering the last clicked button mid-match.
 document.addEventListener('click', (e) => { if (e.target && e.target.tagName === 'BUTTON') e.target.blur(); });
 $('btnBot').onclick = () => startLocal();
@@ -1819,6 +1903,12 @@ function animate() {
       });
     }
     if (u && u.body && !u.wings && !u.arms) u.body.position.y = Math.abs(Math.sin(elapsed * 3 + e.phase)) * 0.06;
+  }
+  for (const e of relicEntries.values()) {
+    if (!e.group.visible) continue;
+    const cross = e.group.userData.cross;
+    cross.rotation.y += dt * 2.2;
+    cross.position.y = 1.65 + Math.sin(elapsed * 2.2 + e.phase) * 0.16;
   }
   for (const e of towerEntries.values()) {
     const u = e.group.userData;

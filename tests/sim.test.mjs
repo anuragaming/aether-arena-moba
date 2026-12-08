@@ -90,5 +90,45 @@ assert(!core.state.heroes[red.slot].human, 'leaving player slot falls back to bo
 core.removeClient('tester');
 assert(core.isEmpty(), 'room empty after all clients leave');
 
+// ---------- ARAM mode ----------
+{
+  const acore = createRoomCore({ mode: 'aram' });
+  let asnap = null;
+  const p = acore.addClient('aramtester', (m) => { if (m.t === 'state') asnap = m.snap; }, { name: 'AramTester', hero: 'warrior' });
+  assert(!!p, 'ARAM: client joins');
+  assert(acore.state.mode === 'aram', 'ARAM: mode is aram');
+  assert(acore.state.heroes.every((h) => h.level === 3), 'ARAM: heroes start at level 3');
+  assert(acore.state.towers.length === 6, 'ARAM: 4 mid towers + 2 nexus only', `got ${acore.state.towers.length}`);
+  assert(acore.state.monsters.length === 0, 'ARAM: no jungle monsters');
+  assert(acore.state.relics.length === 2, 'ARAM: two health relics on the lane');
+  for (let i = 0; i < 200; i++) { acore.tick(0.05); acore.broadcast(); }
+  assert(acore.state.minions.length > 0 && acore.state.minions.every((m) => m.lane === 'mid'), 'ARAM: waves spawn mid-lane only');
+  assert(asnap && asnap.mode === 'aram' && Array.isArray(asnap.relics), 'ARAM: snapshot carries mode + relics');
+
+  const ah = acore.state.heroes[p.slot];
+  let atoasts = [];
+  acore.clients.get('aramtester').send = (m) => { if (m.t === 'toast') atoasts.push(m.text); };
+  ah.hp = ah.maxHp;
+  acore.handleMessage('aramtester', { t: 'buy', item: 'sword' });
+  assert(atoasts.some((t) => /ARAM/.test(t)), 'ARAM: shopping blocked while alive', atoasts.join(' | '));
+
+  ah.hp = 0; ah.x = 0; ah.z = 0;
+  const goldBefore = ah.gold;
+  acore.handleMessage('aramtester', { t: 'buy', item: 'sword' });
+  assert((ah.items.sword || 0) >= 1 && ah.gold < goldBefore, 'ARAM: shopping allowed while dead, from anywhere');
+
+  ah.hp = ah.maxHp / 2; ah.x = -14; ah.z = 14;
+  const hpBefore = ah.hp;
+  for (let i = 0; i < 5; i++) acore.tick(0.05);
+  assert(ah.hp > hpBefore, 'ARAM: relic heals hero on pickup');
+  assert(acore.state.relics.find((r) => r.id === 'relic-blue').active === false, 'ARAM: relic consumed after pickup');
+
+  const bot = acore.state.heroes.find((h) => !h.human);
+  bot.hp = 0; bot.respawnAt = acore.state.time; bot.gold = Math.max(bot.gold, 1500);
+  const itemsBefore = Object.values(bot.items).reduce((a, b) => a + b, 0);
+  acore.tick(0.05);
+  assert(Object.values(bot.items).reduce((a, b) => a + b, 0) > itemsBefore, 'ARAM: dead bot buys items on respawn');
+}
+
 console.log(ok ? '\nALL TESTS PASSED' : '\nSOME TESTS FAILED');
 process.exit(ok ? 0 : 1);

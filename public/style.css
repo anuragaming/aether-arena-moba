@@ -24,6 +24,16 @@ input{font-family:inherit}
 .heroCard p{margin:6px 0;color:#a9c2e2;font-size:12px;line-height:1.45}
 .heroCard .hAb{font-size:11px;color:#7fe3a8;line-height:1.5}
 .heroCard .stats{font-size:11px;color:#8fb0d8;margin-top:6px}
+/* mode select */
+#modeCards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modeCard{border:2px solid #2b4a7a;background:#0f1e38;border-radius:12px;padding:12px;text-align:left;color:#eaf2ff;transition:.15s}
+.modeCard:hover{transform:translateY(-2px)}
+.modeCard.sel{border-color:#ffd166;background:#1b2c4d;box-shadow:0 0 0 2px rgba(255,209,102,.35)}
+.modeCard .mIcon{font-size:26px;display:block}
+.modeCard b{font-size:16px}
+.modeCard small{display:block;color:#9db8d8;font-size:12px;margin-top:3px;line-height:1.4}
+#modeHint{font-size:12.5px;margin:8px 2px 0;min-height:16px}
+#btnReroll{margin-top:8px;width:100%;padding:10px;border-radius:10px;border:1px solid #ffd166;background:#2a2110;color:#ffd166;font-weight:700;font-size:14px}
 .row{display:flex;gap:10px;margin-top:14px}
 .row.two button{flex:1}
 button.primary,.row button{padding:12px 14px;border-radius:12px;border:1px solid #3a6296;background:#1c3560;color:#eaf2ff;font-weight:700;font-size:15px}
@@ -129,3 +139,35 @@ button.online:hover{filter:brightness(1.15)}
   #feed{display:none}
   #toast{bottom:150px}
 }
+
+/* ---------- MOBA gold chrome (original CSS: gradients/borders/clip-path only) ---------- */
+.serifNum,.score b,#clock,#announce{font-family:Georgia,"Times New Roman",serif}
+.logo{font-family:Georgia,"Times New Roman",serif;letter-spacing:4px}
+.lobbyCard,.card{border:1px solid #8a6d34;box-shadow:0 24px 60px rgba(0,0,0,.65),inset 0 0 0 2px #0d1830,inset 0 0 0 3px #463a1e}
+#topbar{background:linear-gradient(180deg,rgba(16,24,40,.92),rgba(6,10,20,.92));border:1px solid #8a6d34;border-radius:6px;box-shadow:inset 0 0 0 1px #0a1220,inset 0 0 0 2px #3a2f16,0 6px 18px rgba(0,0,0,.45)}
+.score b{font-size:24px;color:#f0d48a;text-shadow:0 1px 0 #000}
+.score.red b{color:#ff9d8a}.score.blue b{color:#8fc9ff}
+#clock{color:#e8d5a0;letter-spacing:1px}
+#minimap{border:2px solid #8a6d34;border-radius:4px;box-shadow:inset 0 0 0 2px #0a1220,0 8px 24px rgba(0,0,0,.5)}
+#playerPanel{background:linear-gradient(180deg,rgba(17,28,48,.94),rgba(7,13,24,.96));border:1px solid #8a6d34;border-radius:8px;box-shadow:inset 0 0 0 1px #0a1220,inset 0 0 0 2px #3a2f16,0 10px 28px rgba(0,0,0,.55)}
+#portrait{border-radius:0;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:radial-gradient(circle at 50% 32%,#2c4a78,#101f38 68%);border:none;filter:drop-shadow(0 0 0 #c8aa6e) drop-shadow(0 2px 5px rgba(0,0,0,.6))}
+.bar{border:1px solid #8a6d34;border-radius:3px;background:#20060b;box-shadow:inset 0 1px 3px #000}
+.bar.hp>div{background:linear-gradient(180deg,#8ff5b0,#2ecc71 55%,#1d9e57)}
+.bar.mp{border-color:#5a6d8a}
+.bar.mp>div{background:linear-gradient(180deg,#9fd2ff,#3b82f6 55%,#2563c9)}
+#lvlBadge{background:linear-gradient(180deg,#f4dd96,#c8a452);border:1px solid #6b5320;border-radius:3px;color:#2a1c00}
+.ab{border:2px solid #8a6d34;border-radius:4px;background:radial-gradient(circle at 50% 30%,#24395e,#0d1830 72%);box-shadow:inset 0 0 0 1px #00000088,inset 0 -8px 12px rgba(0,0,0,.45)}
+.ab.ult{border-color:#f0d48a;box-shadow:inset 0 0 0 1px #00000088,0 0 10px rgba(240,212,138,.45)}
+.ab.ult .abIcon{color:#ffd166}
+.abKey{background:#000c;color:#e8d5a0;border:1px solid #6b5320}
+.feedItem{border:1px solid #8a6d34;border-radius:4px;background:rgba(8,14,26,.88)}
+.roundbtn{border:1px solid #8a6d34;border-radius:8px;background:linear-gradient(180deg,#1a2b47,#0b1526)}
+.shopItem{border:1px solid #6b5320;background:linear-gradient(180deg,#14263f,#0b1728)}
+.shopItem:hover{border-color:#f0d48a;box-shadow:0 0 8px rgba(240,212,138,.35)}
+.tbtn{border-color:#8a6d34;background:radial-gradient(circle at 50% 32%,#2a4166,#0d1830 75%)}
+.tbtn.ult{border-color:#f0d48a;box-shadow:0 0 12px rgba(240,212,138,.5)}
+#announce{color:#f0d48a;text-shadow:0 2px 0 #000,0 0 22px rgba(200,170,110,.65);letter-spacing:1px}
+#toast{border-color:#8a6d34;border-radius:6px}
+.heroCard.sel,.modeCard.sel{border-color:#c8aa6e;box-shadow:0 0 0 1px #3a2f16,0 0 14px rgba(200,170,110,.35)}
+button.primary{background:linear-gradient(180deg,#23406e,#13273f);border-color:#8a6d34}
+button.online{background:linear-gradient(180deg,#6d3416,#3f1c08);border-color:#c8aa6e}

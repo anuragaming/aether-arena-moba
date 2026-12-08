@@ -94,6 +94,19 @@
       <input id="inpName" maxlength="18" value="Người Chơi" autocomplete="off">
       <label class="lbl">Chọn tướng</label>
       <div id="heroCards"></div>
+      <label class="lbl">Chế độ chơi</label>
+      <div id="modeCards">
+        <button class="modeCard sel" data-mode="normal">
+          <span class="mIcon">🗺️</span><b>Đấu Trường</b>
+          <small>3 đường · rừng · rồng · mua đồ ở căn cứ</small>
+        </button>
+        <button class="modeCard" data-mode="aram">
+          <span class="mIcon">🌉</span><b>ARAM</b>
+          <small>1 đường duy nhất · cấp 3 từ đầu · chỉ mua đồ khi chết · bình hồi phục 💚</small>
+        </button>
+      </div>
+      <p id="modeHint" class="dim"></p>
+      <button id="btnReroll" class="hidden">🎲 Tung tướng ngẫu nhiên (ARAM)</button>
       <div class="row two">
         <button id="btnBot" class="primary">🤖 Chơi với Bot<br><small>Chơi ngay, không cần mạng</small></button>
         <button id="btnCreate" class="primary online">🌐 Tạo Phòng Online<br><small>Nhận mã phòng, mời bạn bè</small></button>

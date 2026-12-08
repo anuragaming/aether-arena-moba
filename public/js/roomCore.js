@@ -35,15 +35,20 @@ function totalLen(path) {
   return s;
 }
 
-export function createRoomCore() {
+export function createRoomCore(opts = {}) {
   const state = {
+    // 'normal' = 3-lane rift with jungle. 'aram' = single mid lane, no jungle,
+    // start at level 3, shop only while dead, health relics on the lane.
+    // (Original ruleset inspired by the ARAM genre — no copied assets/code.)
+    mode: opts.mode === 'aram' ? 'aram' : 'normal',
     time: 0,
     phase: 'playing', // playing | ended
     winner: null,
     heroes: [],       // 10 slots
     minions: [],
     towers: [],
-    monsters: [],     // one per camp
+    monsters: [],     // one per camp (empty in aram)
+    relics: [],       // health relics (aram only)
     projectiles: [],
     events: [],       // drained each broadcast tick
     waveTimer: 4,
@@ -130,6 +135,7 @@ export function createRoomCore() {
 
     snapshot() {
       return {
+        mode: state.mode,
         time: state.time, phase: state.phase, winner: state.winner,
         teamKills: state.teamKills,
         teamBuff: state.teamBuff.map((b) => (b && b.until > state.time ? { label: b.label, until: b.until } : null)),
@@ -163,6 +169,7 @@ export function createRoomCore() {
           vulnerable: isNexusVulnerable(state, t.team), x: t.x, z: t.z,
         })),
         projectiles: state.projectiles.map((p) => ({ id: p.id, x: r2(p.x), z: r2(p.z), kind: p.kind, heroKind: p.heroKind || '', team: p.team, vx: r2(p.vx), vz: r2(p.vz) })),
+        relics: state.relics.map((r) => ({ id: r.id, x: r.x, z: r.z, active: r.active, respawnIn: r.active ? 0 : Math.max(0, +(r.respawnAt - state.time).toFixed(1)) })),
       };
     },
 
@@ -176,6 +183,7 @@ export function createRoomCore() {
       towerTick(state, dt);
       spawnTick(state, dt);
       regenTick(state, dt);
+      relicTick(state, dt);
     },
   };
 
@@ -210,25 +218,28 @@ function makeHeroStats(heroId, level, items) {
 }
 
 function initMatch(state) {
+  const aram = state.mode === 'aram';
+  const startLevel = aram ? 3 : 1;
   uidCounter = 1;
   state.time = 0; state.phase = 'playing'; state.winner = null;
   state.minions = []; state.projectiles = []; state.events = [];
-  state.waveTimer = 4; state.teamKills = [0, 0]; state.teamBuff = [null, null];
+  state.waveTimer = aram ? 2 : 4; state.teamKills = [0, 0]; state.teamBuff = [null, null];
   state.heroes = [];
   const heroCycle = ['warrior', 'mage', 'archer', 'warrior', 'mage'];
   for (let team = 0; team < 2; team++) {
     for (let i = 0; i < 5; i++) {
       const slot = team * 5 + i;
       const heroId = heroCycle[i];
-      const st = makeHeroStats(heroId, 1, zeroItems());
+      const st = makeHeroStats(heroId, startLevel, zeroItems());
       const base = BASES[team];
       const off = slotOffset(i);
+      const startMana = HEROES[heroId].mana + (startLevel - 1) * 18;
       state.heroes.push({
         slot, team, role: SLOT_ROLES[i], heroId,
         name: BOT_NAMES[slot], human: false, clientId: null,
         x: base.x + off.x, z: base.z + off.z, face: 0, faceZ: team === 0 ? -1 : 1,
-        hp: st.maxHp, maxHp: st.maxHp, mana: HEROES[heroId].mana, maxMana: HEROES[heroId].mana,
-        level: 1, xp: 0, gold: 500, kills: 0, deaths: 0,
+        hp: st.maxHp, maxHp: st.maxHp, mana: startMana, maxMana: startMana,
+        level: startLevel, xp: 0, gold: aram ? 1400 : 500, kills: 0, deaths: 0,
         cds: { Q: 0, W: 0, E: 0, R: 0 }, _now: 0,
         items: zeroItems(), attackCd: 0, attackAnimAt: -9,
         respawnAt: 0, deadAt: 0, buffUntil: 0, slowUntil: 0, slowFactor: 0,
@@ -237,14 +248,19 @@ function initMatch(state) {
       });
     }
   }
-  state.towers = towerDefs().map((d) => ({
+  const towerList = towerDefs().filter((d) => !aram || d.lane === 'mid');
+  state.towers = towerList.map((d) => ({
     id: `t${d.team}-${d.lane}${d.tier}`, team: d.team, lane: d.lane, tier: d.tier,
     x: d.x, z: d.z, hp: TUNING.towerHp, maxHp: TUNING.towerHp, attackCd: 0,
   }));
   for (let team = 0; team < 2; team++) {
     state.towers.push({ id: `nexus${team}`, team, lane: 'nexus', tier: 3, x: BASES[team].x, z: BASES[team].z, hp: TUNING.nexusHp, maxHp: TUNING.nexusHp, attackCd: 0 });
   }
-  state.monsters = CAMPS.map((c) => {
+  state.relics = aram ? [
+    { id: 'relic-blue', x: -14, z: 14, active: true, respawnAt: 0 },
+    { id: 'relic-red', x: 14, z: -14, active: true, respawnAt: 0 },
+  ] : [];
+  state.monsters = aram ? [] : CAMPS.map((c) => {
     const def = MONSTERS[c.kind];
     return {
       id: c.id, kind: c.kind, name: def.name, x: c.x, z: c.z, homeX: c.x, homeZ: c.z,
@@ -253,8 +269,13 @@ function initMatch(state) {
       aggroTarget: null, attackCd: 0, face: 0,
     };
   });
-  state.events.push({ kind: 'announce', text: 'Chào mừng đến với Đấu Trường!', big: true });
-  state.events.push({ kind: 'announce', text: 'Phá hủy Nhà Chính của đối phương!' });
+  if (aram) {
+    state.events.push({ kind: 'announce', text: '🌉 ARAM — Một đường duy nhất!', big: true });
+    state.events.push({ kind: 'announce', text: 'Bắt đầu cấp 3 · Chỉ mua đồ khi chết · Nhặt bình hồi phục 💚 trên đường!' });
+  } else {
+    state.events.push({ kind: 'announce', text: 'Chào mừng đến với Đấu Trường!', big: true });
+    state.events.push({ kind: 'announce', text: 'Phá hủy Nhà Chính của đối phương!' });
+  }
 }
 
 function resetMatch(state) {
@@ -291,13 +312,16 @@ function itemCost(item, owned) {
   return def.cost + (def.costStep || 0) * (owned || 0);
 }
 
-function buyItem(state, h, itemId, notify) {
-  if (h.hp <= 0) return notify?.('Bạn đã chết — không mua được đồ.');
+function buyItem(state, h, itemId, notify, force = false) {
+  // ARAM rule: shopping happens during the death timer, from anywhere
+  // (force is the bot respawn auto-buy). Normal mode: alive, at base only.
+  if (state.mode === 'aram' && h.hp > 0 && !force) return notify?.('ARAM: chỉ mua đồ được khi đã chết.');
+  if (state.mode !== 'aram' && h.hp <= 0 && !force) return notify?.('Bạn đã chết — không mua được đồ.');
   const def = ITEMS[itemId];
   const owned = h.items[itemId] || 0;
   if (def.max && owned >= def.max) return notify?.(`${def.name} đã tối đa.`);
   const base = BASES[h.team];
-  if (dist2(h.x, h.z, base.x, base.z) > TUNING.fountainRadius * TUNING.fountainRadius) {
+  if (state.mode !== 'aram' && dist2(h.x, h.z, base.x, base.z) > TUNING.fountainRadius * TUNING.fountainRadius) {
     return notify?.('Chỉ mua đồ được ở căn cứ (gần Nhà Chính).');
   }
   const cost = itemCost(itemId, owned);
@@ -465,6 +489,16 @@ function heroTick(state, dt) {
         const base = BASES[h.team];
         h.x = base.x + (h.slot % 5 - 2) * 2; h.z = base.z + (h.team === 0 ? 3 : -3);
         h.hp = h.maxHp; h.mana = h.maxMana;
+        if (state.mode === 'aram' && !h.human) {
+          // Death is the shopping window in ARAM: bots spend on respawn
+          // (humans shop manually during their death timer).
+          for (const itemId of ['sword', 'tome', 'ruby', 'armor', 'fang', 'boots']) {
+            let guard = 0;
+            while (guard++ < 4 && h.gold >= itemCost(itemId, h.items[itemId] || 0) && !(ITEMS[itemId].max && h.items[itemId] >= ITEMS[itemId].max)) {
+              buyItem(state, h, itemId, null, true);
+            }
+          }
+        }
         state.events.push({ kind: 'respawn', slot: h.slot, team: h.team, name: h.name });
       }
       continue;
@@ -658,7 +692,8 @@ function projectileTick(state, dt) {
 
 function spawnWave(state) {
   for (let team = 0; team < 2; team++) {
-    for (const lane of ['top', 'mid', 'bot']) {
+    const lanes = state.mode === 'aram' ? ['mid'] : ['top', 'mid', 'bot'];
+    for (const lane of lanes) {
       const base = BASES[team];
       const dir = team === 0 ? 1 : -1;
       for (let i = 0; i < 5; i++) {
@@ -796,7 +831,8 @@ function regenTick(state, dt) {
     h._now = state.time;
     if (h.hp <= 0) continue;
     const base = BASES[h.team];
-    const atBase = dist2(h.x, h.z, base.x, base.z) < TUNING.fountainRadius * TUNING.fountainRadius;
+    // ARAM: the fountain does not heal — health relics are the sustain.
+    const atBase = state.mode !== 'aram' && dist2(h.x, h.z, base.x, base.z) < TUNING.fountainRadius * TUNING.fountainRadius;
     const hpRegen = atBase ? 90 : 2.2 + h.level * 0.35;
     const manaRegen = atBase ? 40 : 3 + h.level * 0.3;
     const st = heroStats(state, h);
@@ -804,6 +840,34 @@ function regenTick(state, dt) {
     const maxMana = HEROES[h.heroId].mana + (h.level - 1) * 18;
     h.mana = Math.min(maxMana, h.mana + manaRegen * dt * (h.buffUntil > state.time && h.buffKind === 'blue' ? 2 : 1));
     h.gold += dt * 2.2; // passive gold
+  }
+}
+
+// ---------- ARAM health relics ----------
+function relicTick(state, dt) {
+  if (!state.relics.length) return;
+  for (const r of state.relics) {
+    if (!r.active) {
+      if (state.time >= r.respawnAt) {
+        r.active = true;
+        state.events.push({ kind: 'relicSpawn', x: r.x, z: r.z });
+      }
+      continue;
+    }
+    for (const h of state.heroes) {
+      if (h.hp <= 0) continue;
+      if (dist2(h.x, h.z, r.x, r.z) < 2.4 * 2.4) {
+        const st = heroStats(state, h);
+        const healAmt = Math.round(st.maxHp * 0.16);
+        h.hp = Math.min(st.maxHp, h.hp + healAmt);
+        h.mana = Math.min(h.maxMana, h.mana + h.maxMana * 0.25);
+        gainXpGold(state, h, 30, 40);
+        r.active = false;
+        r.respawnAt = state.time + 35;
+        state.events.push({ kind: 'relic', slot: h.slot, team: h.team, name: h.name, x: r.x, z: r.z, amount: healAmt });
+        break;
+      }
+    }
   }
 }
 
@@ -831,7 +895,29 @@ function botThink(state, h, dt) {
   if (bot.thinkAt <= 0 || !bot.dest) {
     bot.thinkAt = 0.35 + Math.random() * 0.15;
     const lowHp = hpPct < 0.32;
-    if (lowHp) {
+    if (state.mode === 'aram') {
+      // Single-lane ARAM: push the mid wave; wounded bots fall back to the
+      // nearest active health relic on their half (no fountain healing).
+      const myRelics = state.relics
+        .filter((r) => r.active && (h.team === 0 ? r.x < 0 : r.x > 0))
+        .sort((a, b) => dist2(h.x, h.z, a.x, a.z) - dist2(h.x, h.z, b.x, b.z));
+      if (lowHp && myRelics[0]) {
+        bot.dest = { x: myRelics[0].x, z: myRelics[0].z, mode: 'lane' };
+      } else {
+        const enemyBase = BASES[enemyTeam];
+        const myMinions = state.minions.filter((m) => m.team === h.team && m.lane === 'mid');
+        if (myMinions.length) {
+          let front = myMinions[0], best = Infinity;
+          for (const m of myMinions) { const pr = dist2(m.x, m.z, enemyBase.x, enemyBase.z); if (pr < best) { best = pr; front = m; } }
+          bot.dest = { x: front.x, z: front.z, mode: 'lane' };
+        } else {
+          const tw = state.towers.filter((t) => t.team === enemyTeam && t.lane === 'mid' && t.hp > 0 && isTowerVulnerable(state, t))[0];
+          const path = lanePathFor('mid', h.team);
+          const pt = tw ? { x: tw.x, z: tw.z } : pointAlong(path, totalLen(path) * 0.55);
+          bot.dest = { x: pt.x, z: pt.z, mode: 'lane' };
+        }
+      }
+    } else if (lowHp) {
       bot.dest = { x: myBase.x, z: myBase.z, mode: 'heal' };
     } else if (h.role === 'jungle') {
       // Nearest alive camp on my side (or boss when strong)
@@ -869,8 +955,8 @@ function botThink(state, h, dt) {
     }
   }
 
-  // Buy when at base & rich
-  if (hpPct > 0.85 && dist2(h.x, h.z, myBase.x, myBase.z) < TUNING.fountainRadius * TUNING.fountainRadius) {
+  // Buy when at base & rich (normal mode only; ARAM bots buy on respawn)
+  if (state.mode !== 'aram' && hpPct > 0.85 && dist2(h.x, h.z, myBase.x, myBase.z) < TUNING.fountainRadius * TUNING.fountainRadius) {
     for (const itemId of ['sword', 'ruby', 'tome', 'armor', 'fang', 'boots']) {
       if (h.gold >= itemCost(itemId, h.items[itemId] || 0)) { buyItem(state, h, itemId, null); break; }
     }
