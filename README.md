@@ -4,6 +4,8 @@ Game MOBA 3D **5v5 nhiều người online** chạy hoàn toàn trên web: clien
 
 > Lưu ý về "giống 100% Liên Minh": đây là game **tự sáng chế** lấy cảm hứng từ thể loại MOBA (3 đường, lính, trụ, quái rừng, rồng, nhà chính) chứ không dùng hình ảnh / tên tướng / bản đồ của bất kỳ game có bản quyền nào. Babylon.js **không** được nạp cùng lúc vì hai renderer WebGL sẽ tranh nhau context và nặng gấp đôi trên điện thoại — Three.js lo phần hình ảnh, phần "game logic" tách riêng để chạy trên Worker.
 
+**Mô hình 3D** được làm theo bộ skill [cloudai-x/threejs-skills](https://github.com/cloudai-x/threejs-skills) (three.js **r186**): geometry thật chia sẻ qua cache (Capsule cho tay/chân có khớp háng–vai để chạy bộ có nhịp, Lathe cho áo choàng/trụ, Extrude cho kiếm/khiên/cánh rồng, Tube cho đuôi rồng/sói và dây cung), trụ gộp bằng `mergeGeometries`, toàn bộ cây/đá trang trí bằng `InstancedMesh` (1 draw call), vật liệu PBR chuẩn (đá có texture canvas sRGB, pha lê `MeshPhysicalMaterial`), environment PMREM + ACES tone mapping, đèn 3 điểm với shadow camera thu hẹp, vòng lặp `THREE.Timer` + `renderer.setAnimationLoop`.
+
 ## Tính năng
 
 - **5v5 online thật**: tạo phòng nhận mã 4 ký tự, bạn bè nhập mã vào cùng trận. Phòng trống tự điền bot cả hai đội; người vào sau thay bot tại slot của mình.
